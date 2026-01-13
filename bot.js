@@ -524,13 +524,50 @@ class Bot {
                     const wallKey = `${row}-${col}-v`;
                     // Vérifier qu'il n'y a pas déjà un mur à cette position
                     if (!this.game.verticalWalls.has(wallKey)) {
-                        // Les murs verticaux adjacents se touchent aux extrémités mais ne se chevauchent pas
-                        // Donc on n'a pas besoin de vérifier les chevauchements pour les murs adjacents
-                        {
-                            // Vérifier qu'il n'y a pas de mur horizontal qui traverse ce mur vertical
-                            // Les extrémités (row, col) et (row+1, col) sont autorisées
-                            // Mais les traversements (row, col-1), (row, col+1), etc. sont interdits
-                            let canPlace = true;
+                        // Vérifier les chevauchements avec les murs verticaux existants
+                        let canPlace = true;
+                        for (const [existingWallKey, existingPlayer] of this.game.verticalWalls) {
+                            const parts = existingWallKey.split('-');
+                            const vRow = parseInt(parts[0]);
+                            const vCol = parseInt(parts[1]);
+                            
+                            // IMPORTANT : Un mur vertical à (vRow, vCol) occupe row vRow à vRow+1, col vCol à vCol+1
+                            // Un mur vertical à (row, col) occupe row row à row+1, col col à col+1
+                            // Ils se chevauchent si les rangées se chevauchent ET les colonnes se chevauchent
+
+                            // Détecter le chevauchement réel des rangées
+                            // vRow <= row + 1 && vRow + 1 >= row signifie que les rangées se chevauchent
+                            const rowOverlaps = (vRow <= row + 1 && vRow + 1 >= row);
+                            // Pour les colonnes, ils doivent être sur la même colonne pour se chevaucher
+                            const colOverlaps = (vCol === col);
+
+                            // Vérifier si c'est juste une extrémité (se touchent) - seulement si colonnes différentes
+                            const touchesLeft = (vCol + 1 === col && vRow === row); // Touche à gauche (extrémité)
+                            const touchesRight = (vCol === col + 1 && vRow === row); // Touche à droite (extrémité)
+
+                            // Nouveaux cas d'extrémités pour les coins (colonnes différentes)
+                            const touchesTopLeft = (vRow + 1 === row && vCol + 1 === col);
+                            const touchesTopRight = (vRow + 1 === row && vCol === col + 1);
+                            const touchesBottomLeft = (vRow === row + 1 && vCol + 1 === col);
+                            const touchesBottomRight = (vRow === row + 1 && vCol === col + 1);
+
+                            // Seules les extrémités avec colonnes différentes sont autorisées
+                            const isTouchingExtremity = touchesLeft || touchesRight ||
+                                                         touchesTopLeft || touchesTopRight || touchesBottomLeft || touchesBottomRight;
+
+                            // Ils se chevauchent vraiment si rangées ET colonnes se chevauchent, mais pas juste une extrémité
+                            const reallyOverlaps = rowOverlaps && colOverlaps && !isTouchingExtremity;
+                            
+                            if (reallyOverlaps) {
+                                canPlace = false;
+                                break;
+                            }
+                        }
+                        
+                        // Vérifier qu'il n'y a pas de mur horizontal qui traverse ce mur vertical
+                        // Les extrémités (row, col) et (row+1, col) sont autorisées
+                        // Mais les traversements (row, col-1), (row, col+1), etc. sont interdits
+                        if (canPlace) {
                             if (col > 0 && this.game.horizontalWalls.has(`${row}-${col - 1}-h`)) canPlace = false;
                             if (col < this.game.boardSize - 1 && this.game.horizontalWalls.has(`${row}-${col + 1}-h`)) canPlace = false;
                             if (col > 0 && this.game.horizontalWalls.has(`${row + 1}-${col - 1}-h`)) canPlace = false;
@@ -1096,37 +1133,114 @@ class Bot {
                 return;
             }
             
-            // Les murs horizontaux adjacents se touchent aux extrémités mais ne se chevauchent pas
-            // Un mur à (row, col) s'étend de col à col+1
-            // Un mur à (row, col+1) s'étend de col+1 à col+2 → se touchent, autorisé
-            // Un mur à (row, col-1) s'étend de col-1 à col → se touchent, autorisé
-            // Donc on n'a pas besoin de vérifier les chevauchements pour les murs adjacents
-            
-            // Vérifier qu'il n'y a pas de mur vertical qui traverse ce mur horizontal
-            // Les extrémités (row, col) et (row, col+1) sont autorisées
-            // Mais les traversements (row-1, col), (row+1, col), etc. sont interdits
-            let canPlaceHorizontal = true;
-            if (row > 0 && this.game.verticalWalls.has(`${row - 1}-${col}-v`)) canPlaceHorizontal = false;
-            if (row < this.game.boardSize - 1 && this.game.verticalWalls.has(`${row + 1}-${col}-v`)) canPlaceHorizontal = false;
-            if (row > 0 && this.game.verticalWalls.has(`${row - 1}-${col + 1}-v`)) canPlaceHorizontal = false;
-            if (row < this.game.boardSize - 1 && this.game.verticalWalls.has(`${row + 1}-${col + 1}-v`)) canPlaceHorizontal = false;
-            if (!canPlaceHorizontal) {
-                console.error('Bot: Un mur vertical traverse déjà ce mur horizontal, recherche d\'une alternative...');
-                // Essayer un mouvement à la place
-                const fallbackMove = this.findBestMove();
-                if (fallbackMove) {
-                    const botPos = this.game.players[botPlayer];
-                    if (this.game.isValidMove(botPos.row, botPos.col, fallbackMove.row, fallbackMove.col)) {
-                        console.log('Bot: Passage à un mouvement de secours');
-                        this.move(fallbackMove.row, fallbackMove.col);
-                        return;
-                    }
+            // Vérifier les chevauchements réels (pas juste les extrémités)
+            // Un mur horizontal à (row, col) occupe entre col et col+1, rangées row et row+1
+            // Deux murs horizontaux se chevauchent si colonnes ET rangées se chevauchent (pas juste se touchent)
+            for (const [existingWallKey, existingPlayer] of this.game.horizontalWalls) {
+                const parts = existingWallKey.split('-');
+                const hRow = parseInt(parts[0]);
+                const hCol = parseInt(parts[1]);
+                
+                // IMPORTANT : Un mur horizontal à (hRow, hCol) occupe col hCol à hCol+1, rangées hRow à hRow+1
+                // Un mur horizontal à (row, col) occupe col col à col+1, rangées row à row+1
+                // 
+                // Ils se touchent aux extrémités (AUTORISÉ) si :
+                // - hCol === col ET hRow + 1 === row : touche en bas → AUTORISÉ
+                // - hCol === col ET hRow === row + 1 : touche en haut → AUTORISÉ
+                // - hCol + 1 === col ET hRow + 1 === row : touche à droite en bas → AUTORISÉ
+                // - hCol === col + 1 ET hRow + 1 === row : touche à gauche en bas → AUTORISÉ
+                // - hCol + 1 === col ET hRow === row + 1 : touche à droite en haut → AUTORISÉ
+                // - hCol === col + 1 ET hRow === row + 1 : touche à gauche en haut → AUTORISÉ
+                //
+                // Ils se chevauchent (INTERDIT) si :
+                // - hCol === col ET hRow === row : mêmes colonnes et rangées (même position) → INTERDIT
+                // - OU colonnes ET rangées se chevauchent (même partiellement) → INTERDIT
+                
+                const touchesBottom = (hCol === col && hRow + 1 === row);
+                const touchesTop = (hCol === col && hRow === row + 1);
+                const touchesRightBottom = (hCol + 1 === col && hRow + 1 === row);
+                const touchesLeftBottom = (hCol === col + 1 && hRow + 1 === row);
+                const touchesRightTop = (hCol + 1 === col && hRow === row + 1);
+                const touchesLeftTop = (hCol === col + 1 && hRow === row + 1);
+                const touches = touchesBottom || touchesTop || touchesRightBottom || touchesLeftBottom || touchesRightTop || touchesLeftTop;
+                
+                // Si c'est juste une extrémité, c'est autorisé
+                if (touches) {
+                    continue; // Passer au mur suivant
                 }
-                this.thinking = false;
-                this.game.clearMessage();
-                this.game.switchPlayer();
-                return;
+                
+                // Sinon, vérifier si colonnes ET rangées se chevauchent
+                const colOverlaps = (hCol === col || hCol === col + 1 || hCol + 1 === col);
+                const rowOverlaps = (hRow === row || hRow + 1 === row || hRow === row + 1);
+                
+                if (colOverlaps && rowOverlaps) {
+                    console.error('Bot: Ce mur chevaucherait un mur horizontal existant, recherche d\'une alternative...');
+                    // Essayer un mouvement à la place
+                    const fallbackMove = this.findBestMove();
+                    if (fallbackMove) {
+                        const botPos = this.game.players[botPlayer];
+                        if (this.game.isValidMove(botPos.row, botPos.col, fallbackMove.row, fallbackMove.col)) {
+                            console.log('Bot: Passage à un mouvement de secours');
+                            this.move(fallbackMove.row, fallbackMove.col);
+                            return;
+                        }
+                    }
+                    this.thinking = false;
+                    this.game.clearMessage();
+                    this.game.switchPlayer();
+                    return;
+                }
+                
+                // Sinon, vérifier si colonnes ET rangées se chevauchent (même partiellement)
+                const colOverlapsPartial = (hCol < col + 1 && hCol + 1 > col);
+                const rowOverlapsPartial = (hRow < row + 1 && hRow + 1 > row);
+                const reallyOverlaps = colOverlapsPartial && rowOverlapsPartial;
+                
+                if (reallyOverlaps) {
+                    console.error('Bot: Ce mur chevaucherait un mur horizontal existant, recherche d\'une alternative...');
+                    // Essayer un mouvement à la place
+                    const fallbackMove = this.findBestMove();
+                    if (fallbackMove) {
+                        const botPos = this.game.players[botPlayer];
+                        if (this.game.isValidMove(botPos.row, botPos.col, fallbackMove.row, fallbackMove.col)) {
+                            console.log('Bot: Passage à un mouvement de secours');
+                            this.move(fallbackMove.row, fallbackMove.col);
+                            return;
+                        }
+                    }
+                    this.thinking = false;
+                    this.game.clearMessage();
+                    this.game.switchPlayer();
+                    return;
+                }
             }
+            
+            // Vérifier les collisions avec les murs verticaux
+            for (const [wallKey, player] of this.game.verticalWalls) {
+                const parts = wallKey.split('-');
+                const vRow = parseInt(parts[0]);
+                const vCol = parseInt(parts[1]);
+                
+                // Ils se chevauchent si même position exacte
+                if (vRow === row && vCol === col) {
+                    console.error('Bot: Un mur vertical chevaucherait ce mur horizontal, recherche d\'une alternative...');
+                    // Essayer un mouvement à la place
+                    const fallbackMove = this.findBestMove();
+                    if (fallbackMove) {
+                        const botPos = this.game.players[botPlayer];
+                        if (this.game.isValidMove(botPos.row, botPos.col, fallbackMove.row, fallbackMove.col)) {
+                            console.log('Bot: Passage à un mouvement de secours');
+                            this.move(fallbackMove.row, fallbackMove.col);
+                            return;
+                        }
+                    }
+                    this.thinking = false;
+                    this.game.clearMessage();
+                    this.game.switchPlayer();
+                    return;
+                }
+            }
+            
         } else {
             // Vérifier si un mur existe exactement à cette position
             if (this.game.verticalWalls.has(wallKey)) {
@@ -1147,36 +1261,84 @@ class Bot {
                 return;
             }
             
-            // Les murs verticaux adjacents se touchent aux extrémités mais ne se chevauchent pas
-            // Un mur à (row, col) s'étend de row à row+1
-            // Un mur à (row+1, col) s'étend de row+1 à row+2 → se touchent, autorisé
-            // Un mur à (row-1, col) s'étend de row-1 à row → se touchent, autorisé
-            // Donc on n'a pas besoin de vérifier les chevauchements pour les murs adjacents
-            
-            // Vérifier qu'il n'y a pas de mur horizontal qui traverse ce mur vertical
-            // Les extrémités (row, col) et (row+1, col) sont autorisées
-            // Mais les traversements (row, col-1), (row, col+1), etc. sont interdits
-            let canPlaceVertical = true;
-            if (col > 0 && this.game.horizontalWalls.has(`${row}-${col - 1}-h`)) canPlaceVertical = false;
-            if (col < this.game.boardSize - 1 && this.game.horizontalWalls.has(`${row}-${col + 1}-h`)) canPlaceVertical = false;
-            if (col > 0 && this.game.horizontalWalls.has(`${row + 1}-${col - 1}-h`)) canPlaceVertical = false;
-            if (col < this.game.boardSize - 1 && this.game.horizontalWalls.has(`${row + 1}-${col + 1}-h`)) canPlaceVertical = false;
-            if (!canPlaceVertical) {
-                console.error('Bot: Un mur horizontal traverse déjà ce mur vertical, recherche d\'une alternative...');
-                // Essayer un mouvement à la place
-                const fallbackMove = this.findBestMove();
-                if (fallbackMove) {
-                    const botPos = this.game.players[botPlayer];
-                    if (this.game.isValidMove(botPos.row, botPos.col, fallbackMove.row, fallbackMove.col)) {
-                        console.log('Bot: Passage à un mouvement de secours');
-                        this.move(fallbackMove.row, fallbackMove.col);
-                        return;
+            // Vérifier les chevauchements réels (pas juste les extrémités)
+            // Un mur vertical à (row, col) occupe entre row et row+1, colonnes col et col+1
+            // Deux murs verticaux se chevauchent si rangées ET colonnes se chevauchent (pas juste se touchent)
+            for (const [existingWallKey, existingPlayer] of this.game.verticalWalls) {
+                const parts = existingWallKey.split('-');
+                const vRow = parseInt(parts[0]);
+                const vCol = parseInt(parts[1]);
+                
+                // IMPORTANT : Un mur vertical à (vRow, vCol) occupe row vRow à vRow+1, col vCol à vCol+1
+                // Un mur vertical à (row, col) occupe row row à row+1, col col à col+1
+                // Ils se chevauchent si les rangées se chevauchent ET les colonnes se chevauchent
+
+                // Détecter le chevauchement réel des rangées
+                // vRow <= row + 1 && vRow + 1 >= row signifie que les rangées se chevauchent
+                const rowOverlaps = (vRow <= row + 1 && vRow + 1 >= row);
+                // Pour les colonnes, ils doivent être sur la même colonne pour se chevaucher
+                const colOverlaps = (vCol === col);
+
+                // Vérifier si c'est juste une extrémité (se touchent) - seulement si colonnes différentes
+                const touchesLeft = (vCol + 1 === col && vRow === row); // Touche à gauche (extrémité)
+                const touchesRight = (vCol === col + 1 && vRow === row); // Touche à droite (extrémité)
+
+                // Nouveaux cas d'extrémités pour les coins (colonnes différentes)
+                const touchesTopLeft = (vRow + 1 === row && vCol + 1 === col);
+                const touchesTopRight = (vRow + 1 === row && vCol === col + 1);
+                const touchesBottomLeft = (vRow === row + 1 && vCol + 1 === col);
+                const touchesBottomRight = (vRow === row + 1 && vCol === col + 1);
+
+                // Seules les extrémités avec colonnes différentes sont autorisées
+                const isTouchingExtremity = touchesLeft || touchesRight ||
+                                             touchesTopLeft || touchesTopRight || touchesBottomLeft || touchesBottomRight;
+
+                // Ils se chevauchent vraiment si rangées ET colonnes se chevauchent, mais pas juste une extrémité
+                const reallyOverlaps = rowOverlaps && colOverlaps && !isTouchingExtremity;
+                
+                if (reallyOverlaps) {
+                    console.error('Bot: Ce mur chevaucherait un mur vertical existant, recherche d\'une alternative...');
+                    // Essayer un mouvement à la place
+                    const fallbackMove = this.findBestMove();
+                    if (fallbackMove) {
+                        const botPos = this.game.players[botPlayer];
+                        if (this.game.isValidMove(botPos.row, botPos.col, fallbackMove.row, fallbackMove.col)) {
+                            console.log('Bot: Passage à un mouvement de secours');
+                            this.move(fallbackMove.row, fallbackMove.col);
+                            return;
+                        }
                     }
+                    this.thinking = false;
+                    this.game.clearMessage();
+                    this.game.switchPlayer();
+                    return;
                 }
-                this.thinking = false;
-                this.game.clearMessage();
-                this.game.switchPlayer();
-                return;
+            }
+            
+            // Vérifier les collisions avec les murs horizontaux
+            for (const [wallKey, player] of this.game.horizontalWalls) {
+                const parts = wallKey.split('-');
+                const hRow = parseInt(parts[0]);
+                const hCol = parseInt(parts[1]);
+                
+                // Ils se chevauchent si même position exacte
+                if (hRow === row && hCol === col) {
+                    console.error('Bot: Un mur horizontal chevaucherait ce mur vertical, recherche d\'une alternative...');
+                    // Essayer un mouvement à la place
+                    const fallbackMove = this.findBestMove();
+                    if (fallbackMove) {
+                        const botPos = this.game.players[botPlayer];
+                        if (this.game.isValidMove(botPos.row, botPos.col, fallbackMove.row, fallbackMove.col)) {
+                            console.log('Bot: Passage à un mouvement de secours');
+                            this.move(fallbackMove.row, fallbackMove.col);
+                            return;
+                        }
+                    }
+                    this.thinking = false;
+                    this.game.clearMessage();
+                    this.game.switchPlayer();
+                    return;
+                }
             }
         }
         

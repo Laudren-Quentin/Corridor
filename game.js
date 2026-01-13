@@ -493,99 +493,118 @@ class CorridorGame {
             }
             
             // Vérifier les chevauchements : un mur horizontal ne peut pas partager le même espace
-            // Un mur à (row, col) s'étend de col à col+1
-            // Un mur à (row, col+1) s'étend de col+1 à col+2
-            // Ils se touchent à col+1 mais ne se chevauchent pas → AUTORISÉ
+            // Un mur horizontal à (row, col) occupe l'espace entre les intersections :
+            // - Entre les colonnes col et col+1
+            // - Entre les rangées row et row+1
             // 
-            // Un mur à (row, col-1) s'étend de col-1 à col
-            // Un mur à (row, col) s'étend de col à col+1
-            // Ils se touchent à col mais ne se chevauchent pas → AUTORISÉ
-            //
-            // Les chevauchements sont interdits seulement si les murs partagent vraiment le même espace
-            // (ce qui ne peut pas arriver avec des murs adjacents qui se touchent aux extrémités)
+            // Deux murs horizontaux se chevauchent si :
+            // - Ils sont sur la même rangée (hRow === row)
+            // - ET ils partagent un espace commun : hCol < col+1 ET hCol+1 > col
+            // - MAIS PAS si hCol+1 === col (touche juste à gauche) ou hCol === col+1 (touche juste à droite)
+            
+            for (const [existingWallKey, existingPlayer] of this.horizontalWalls) {
+                const parts = existingWallKey.split('-');
+                const hRow = parseInt(parts[0]);
+                const hCol = parseInt(parts[1]);
+                
+                // IMPORTANT : Un mur horizontal à (hRow, hCol) occupe col hCol à hCol+1, rangées hRow à hRow+1
+                // Un mur horizontal à (row, col) occupe col col à col+1, rangées row à row+1
+                // 
+                // Ils se touchent aux extrémités (AUTORISÉ) si :
+                // - hCol === col ET hRow + 1 === row : touche en bas (même colonne, rangée adjacente) → AUTORISÉ
+                // - hCol === col ET hRow === row + 1 : touche en haut (même colonne, rangée adjacente) → AUTORISÉ
+                // - hCol + 1 === col ET hRow + 1 === row : touche à droite en bas → AUTORISÉ
+                // - hCol === col + 1 ET hRow + 1 === row : touche à gauche en bas → AUTORISÉ
+                // - hCol + 1 === col ET hRow === row + 1 : touche à droite en haut → AUTORISÉ
+                // - hCol === col + 1 ET hRow === row + 1 : touche à gauche en haut → AUTORISÉ
+                //
+                // Ils se chevauchent (INTERDIT) si :
+                // - hCol === col ET hRow === row : mêmes colonnes et rangées (même position) → INTERDIT
+                // - OU colonnes ET rangées se chevauchent (même partiellement) → INTERDIT
+                
+                const touchesBottom = (hCol === col && hRow + 1 === row);
+                const touchesTop = (hCol === col && hRow === row + 1);
+                const touchesRightBottom = (hCol + 1 === col && hRow + 1 === row);
+                const touchesLeftBottom = (hCol === col + 1 && hRow + 1 === row);
+                const touchesRightTop = (hCol + 1 === col && hRow === row + 1);
+                const touchesLeftTop = (hCol === col + 1 && hRow === row + 1);
+                const touches = touchesBottom || touchesTop || touchesRightBottom || touchesLeftBottom || touchesRightTop || touchesLeftTop;
+                
+                // Si c'est juste une extrémité, c'est autorisé
+                if (touches) {
+                    continue; // Passer au mur suivant
+                }
+                
+                // Sinon, vérifier si colonnes ET rangées se chevauchent
+                const colOverlaps = (hCol === col || hCol === col + 1 || hCol + 1 === col);
+                const rowOverlaps = (hRow === row || hRow + 1 === row || hRow === row + 1);
+                
+                if (colOverlaps && rowOverlaps) {
+                    if (this.botMode === true && this.currentPlayer === 2 && this.bot) {
+                        this.bot.thinking = false;
+                    } else if (this.botMode === 'both') {
+                        const currentBot = this.currentPlayer === 1 ? this.bot : this.bot2;
+                        if (currentBot) currentBot.thinking = false;
+                    }
+                    this.showMessage('❌ Ce mur chevaucherait un mur horizontal existant !', 'error');
+                    setTimeout(() => this.clearMessage(), 2000);
+                    return;
+                }
+                
+                // Sinon, vérifier si colonnes ET rangées se chevauchent (même partiellement)
+                const colOverlapsPartial = (hCol < col + 1 && hCol + 1 > col);
+                const rowOverlapsPartial = (hRow < row + 1 && hRow + 1 > row);
+                const reallyOverlaps = colOverlapsPartial && rowOverlapsPartial;
+                
+                if (reallyOverlaps) {
+                    if (this.botMode === true && this.currentPlayer === 2 && this.bot) {
+                        this.bot.thinking = false;
+                    } else if (this.botMode === 'both') {
+                        const currentBot = this.currentPlayer === 1 ? this.bot : this.bot2;
+                        if (currentBot) currentBot.thinking = false;
+                    }
+                    this.showMessage('❌ Ce mur chevaucherait un mur horizontal existant !', 'error');
+                    setTimeout(() => this.clearMessage(), 2000);
+                    return;
+                }
+            }
             
             // Vérifier les collisions avec les murs verticaux existants
-            // Un mur horizontal à (row, col) bloque entre row et row+1, s'étend de col à col+1
-            // Un mur vertical traverse ce mur horizontal si :
-            // - Il bloque dans la zone d'extension du mur horizontal (vCol == col ou vCol == col+1)
-            // - ET il s'étend dans la zone de blocage (vRow == row, donc s'étend de row à row+1)
+            // Un mur horizontal à (row, col) occupe l'espace entre :
+            // - Colonnes col et col+1
+            // - Rangées row et row+1
             // 
-            // Extrémités autorisées :
-            // - Mur vertical à (row, col) : extrémité gauche → AUTORISÉ (touche juste)
-            // - Mur vertical à (row, col+1) : extrémité droite → AUTORISÉ (touche juste)
-            // - Mur vertical à (row+1, col) : extrémité gauche → AUTORISÉ (touche juste)
-            // - Mur vertical à (row+1, col+1) : extrémité droite → AUTORISÉ (touche juste)
+            // Un mur vertical à (vRow, vCol) occupe l'espace entre :
+            // - Rangées vRow et vRow+1
+            // - Colonnes vCol et vCol+1
             //
-            // Traversements interdits :
-            // - Mur vertical à (row, col) avec vRow == row : traverse complètement → INTERDIT
-            // - Mur vertical à (row, col+1) avec vRow == row : traverse complètement → INTERDIT
-            // - Mur vertical à (row-1, col) : traverse → INTERDIT
-            // - Mur vertical à (row-1, col+1) : traverse → INTERDIT
-            // - Mur vertical à (row+2, col) : traverse → INTERDIT
-            // - Mur vertical à (row+2, col+1) : traverse → INTERDIT
+            // Ils se chevauchent si :
+            // - vRow === row ET vCol === col : même position exacte → INTERDIT
+            //
+            // Ils se touchent aux extrémités (autorisé) si :
+            // - vCol === col ET (vRow === row-1 OU vRow === row+1) : touche à gauche → AUTORISÉ
+            // - vCol === col+1 ET (vRow === row-1 OU vRow === row+1) : touche à droite → AUTORISÉ
+            // - vRow === row ET (vCol === col-1 OU vCol === col+1) : touche en haut/bas → AUTORISÉ
             
-            // Vérifier tous les murs verticaux qui pourraient traverser
             for (const [wallKey, player] of this.verticalWalls) {
                 const parts = wallKey.split('-');
                 const vRow = parseInt(parts[0]);
                 const vCol = parseInt(parts[1]);
                 
-                // Vérifier si ce mur vertical traverse le mur horizontal qu'on veut placer
-                // Un mur vertical à (vRow, vCol) bloque entre vCol et vCol+1 et s'étend de vRow à vRow+1
-                // Un mur horizontal à (row, col) s'étend de col à col+1 et bloque entre row et row+1
-                //
-                // Ils se touchent aux extrémités si :
-                // - vCol == col ou vCol == col+1 (même zone horizontale où le mur vertical bloque)
-                // - ET (vRow+1 == row OU vRow == row+1) (touche aux extrémités verticales)
-                //
-                // Ils se traversent si :
-                // - vCol == col ou vCol == col+1 (même zone horizontale)
-                // - ET vRow <= row ET vRow+1 >= row+1 (traverse complètement la zone de blocage)
-                // - MAIS PAS si c'est juste une extrémité (vRow+1 == row ou vRow == row+1)
-                
-                if (vCol === col || vCol === col + 1) {
-                    // Vérifier si le mur vertical traverse ou touche juste l'extrémité
-                    // Un mur horizontal à (row, col) s'étend de col à col+1 et bloque entre row et row+1
-                    // Un mur vertical à (vRow, vCol) bloque entre vCol et vCol+1 et s'étend de vRow à vRow+1
-                    //
-                    // Ils se traversent si :
-                    // - vCol === col ET vRow === row : traverse complètement → INTERDIT
-                    // - vCol === col+1 ET vRow === row : traverse complètement → INTERDIT
-                    //
-                    // Ils se touchent aux extrémités si :
-                    // - vCol === col ET vRow !== row : touche à l'extrémité gauche → AUTORISÉ
-                    // - vCol === col+1 ET vRow !== row : touche à l'extrémité droite → AUTORISÉ
-                    // - vRow+1 === row : touche à l'extrémité inférieure → AUTORISÉ
-                    // - vRow === row+1 : touche à l'extrémité supérieure → AUTORISÉ
-                    
-                    const touchesBottom = (vRow + 1 === row); // Touche l'extrémité inférieure verticale
-                    const touchesTop = (vRow === row + 1); // Touche l'extrémité supérieure verticale
-                    
-                    // Un mur vertical traverse un mur horizontal seulement si :
-                    // - vCol === col ET vRow === row : le mur vertical bloque entre col et col+1 ET s'étend de row à row+1
-                    //   Le mur horizontal s'étend de col à col+1 ET bloque entre row et row+1
-                    //   → Ils se traversent complètement → INTERDIT
-                    //
-                    // Sinon, ils se touchent aux extrémités :
-                    // - vCol === col ET vRow !== row : touche à l'extrémité gauche → AUTORISÉ
-                    // - vCol === col+1 : touche à l'extrémité droite (le mur vertical bloque entre col+1 et col+2) → AUTORISÉ
-                    // - touchesBottom ou touchesTop : touche aux extrémités verticales → AUTORISÉ
-                    
-                    const crosses = (vCol === col && vRow === row);
-                    
-                    if (crosses) {
-                        if (this.botMode === true && this.currentPlayer === 2 && this.bot) {
-                            this.bot.thinking = false;
-                        } else if (this.botMode === 'both') {
-                            const currentBot = this.currentPlayer === 1 ? this.bot : this.bot2;
-                            if (currentBot) currentBot.thinking = false;
-                        }
-                        this.showMessage('❌ Un mur vertical traverse déjà ce mur horizontal !', 'error');
-                        setTimeout(() => this.clearMessage(), 2000);
-                        return;
+                // Vérifier si ce mur vertical chevauche le mur horizontal qu'on veut placer
+                // Ils se chevauchent si même position exacte
+                if (vRow === row && vCol === col) {
+                    if (this.botMode === true && this.currentPlayer === 2 && this.bot) {
+                        this.bot.thinking = false;
+                    } else if (this.botMode === 'both') {
+                        const currentBot = this.currentPlayer === 1 ? this.bot : this.bot2;
+                        if (currentBot) currentBot.thinking = false;
                     }
-                    // Si touchesBottom, touchesTop, ou touchesHorizontalExtremity, c'est autorisé (extrémité)
+                    this.showMessage('❌ Un mur vertical chevaucherait ce mur horizontal !', 'error');
+                    setTimeout(() => this.clearMessage(), 2000);
+                    return;
                 }
+                // Sinon, ils se touchent aux extrémités → AUTORISÉ
             }
         } else {
             // Un mur vertical à (row, col) s'étend de row à row+1 et bloque entre col et col+1
@@ -604,87 +623,96 @@ class CorridorGame {
             }
             
             // Vérifier les chevauchements : un mur vertical ne peut pas partager le même espace
-            // Un mur à (row, col) s'étend de row à row+1
-            // Un mur à (row+1, col) s'étend de row+1 à row+2
-            // Ils se touchent à row+1 mais ne se chevauchent pas → AUTORISÉ
+            // Un mur vertical à (row, col) occupe l'espace entre :
+            // - Rangées row et row+1
+            // - Colonnes col et col+1
             // 
-            // Un mur à (row-1, col) s'étend de row-1 à row
-            // Un mur à (row, col) s'étend de row à row+1
-            // Ils se touchent à row mais ne se chevauchent pas → AUTORISÉ
-            //
-            // Les chevauchements sont interdits seulement si les murs partagent vraiment le même espace
-            // (ce qui ne peut pas arriver avec des murs adjacents qui se touchent aux extrémités)
+            // Deux murs verticaux se chevauchent si :
+            // - Ils sont sur la même colonne (vCol === col)
+            // - ET ils partagent un espace commun : vRow < row+1 ET vRow+1 > row
+            // - MAIS PAS si vRow+1 === row (touche juste en haut) ou vRow === row+1 (touche juste en bas)
+            
+            for (const [existingWallKey, existingPlayer] of this.verticalWalls) {
+                const parts = existingWallKey.split('-');
+                const vRow = parseInt(parts[0]);
+                const vCol = parseInt(parts[1]);
+                
+                // IMPORTANT : Un mur vertical à (vRow, vCol) occupe row vRow à vRow+1, col vCol à vCol+1
+                // Un mur vertical à (row, col) occupe row row à row+1, col col à col+1
+                // Ils se chevauchent si les rangées se chevauchent ET les colonnes se chevauchent
+
+                // Détecter le chevauchement réel des rangées
+                // vRow <= row + 1 && vRow + 1 >= row signifie que les rangées se chevauchent
+                const rowOverlaps = (vRow <= row + 1 && vRow + 1 >= row);
+                // Pour les colonnes, ils doivent être sur la même colonne pour se chevaucher
+                const colOverlaps = (vCol === col);
+
+                // Vérifier si c'est juste une extrémité (se touchent) - seulement si colonnes différentes
+                const touchesLeft = (vCol + 1 === col && vRow === row); // Touche à gauche (extrémité)
+                const touchesRight = (vCol === col + 1 && vRow === row); // Touche à droite (extrémité)
+
+                // Nouveaux cas d'extrémités pour les coins (colonnes différentes)
+                const touchesTopLeft = (vRow + 1 === row && vCol + 1 === col);
+                const touchesTopRight = (vRow + 1 === row && vCol === col + 1);
+                const touchesBottomLeft = (vRow === row + 1 && vCol + 1 === col);
+                const touchesBottomRight = (vRow === row + 1 && vCol === col + 1);
+
+                // Seules les extrémités avec colonnes différentes sont autorisées
+                const isTouchingExtremity = touchesLeft || touchesRight ||
+                                             touchesTopLeft || touchesTopRight || touchesBottomLeft || touchesBottomRight;
+
+                // Ils se chevauchent vraiment si rangées ET colonnes se chevauchent, mais pas juste une extrémité
+                const reallyOverlaps = rowOverlaps && colOverlaps && !isTouchingExtremity;
+                
+                if (reallyOverlaps) {
+                    if (this.botMode === true && this.currentPlayer === 2 && this.bot) {
+                        this.bot.thinking = false;
+                    } else if (this.botMode === 'both') {
+                        const currentBot = this.currentPlayer === 1 ? this.bot : this.bot2;
+                        if (currentBot) currentBot.thinking = false;
+                    }
+                    this.showMessage('❌ Ce mur chevaucherait un mur vertical existant !', 'error');
+                    setTimeout(() => this.clearMessage(), 2000);
+                    return;
+                }
+            }
             
             // Vérifier les collisions avec les murs horizontaux existants
-            // Un mur vertical à (row, col) bloque entre col et col+1, s'étend de row à row+1
-            // Un mur horizontal traverse ce mur vertical si :
-            // - Il bloque dans la zone d'extension du mur vertical (hRow == row ou hRow == row+1)
-            // - ET il s'étend dans la zone de blocage (hCol == col, donc s'étend de col à col+1)
+            // Un mur vertical à (row, col) occupe l'espace entre :
+            // - Rangées row et row+1
+            // - Colonnes col et col+1
+            // 
+            // Un mur horizontal à (hRow, hCol) occupe l'espace entre :
+            // - Colonnes hCol et hCol+1
+            // - Rangées hRow et hRow+1
             //
-            // Extrémités autorisées :
-            // - Mur horizontal à (row, col) : extrémité supérieure → AUTORISÉ (touche juste)
-            // - Mur horizontal à (row+1, col) : extrémité inférieure → AUTORISÉ (touche juste)
-            // - Mur horizontal à (row, col+1) : extrémité supérieure → AUTORISÉ (touche juste)
-            // - Mur horizontal à (row+1, col+1) : extrémité inférieure → AUTORISÉ (touche juste)
+            // Ils se chevauchent si :
+            // - hRow === row ET hCol === col : même position exacte → INTERDIT
             //
-            // Traversements interdits :
-            // - Mur horizontal à (row, col) avec hCol == col : traverse complètement → INTERDIT
-            // - Mur horizontal à (row+1, col) avec hCol == col : traverse complètement → INTERDIT
-            // - Mur horizontal à (row, col-1) : traverse → INTERDIT
-            // - Mur horizontal à (row+1, col-1) : traverse → INTERDIT
-            // - Mur horizontal à (row, col+2) : traverse → INTERDIT
-            // - Mur horizontal à (row+1, col+2) : traverse → INTERDIT
+            // Ils se touchent aux extrémités (autorisé) si :
+            // - hCol === col ET (hRow === row-1 OU hRow === row+1) : touche à gauche → AUTORISÉ
+            // - hCol === col+1 ET (hRow === row-1 OU hRow === row+1) : touche à droite → AUTORISÉ
+            // - hRow === row ET (hCol === col-1 OU hCol === col+1) : touche en haut/bas → AUTORISÉ
             
-            // Vérifier tous les murs horizontaux qui pourraient traverser
             for (const [wallKey, player] of this.horizontalWalls) {
                 const parts = wallKey.split('-');
                 const hRow = parseInt(parts[0]);
                 const hCol = parseInt(parts[1]);
                 
-                // Vérifier si ce mur horizontal traverse le mur vertical qu'on veut placer
-                // Un mur horizontal à (hRow, hCol) s'étend de hCol à hCol+1 et bloque entre hRow et hRow+1
-                // Un mur vertical à (row, col) bloque entre col et col+1 et s'étend de row à row+1
-                // 
-                // Ils se touchent si :
-                // - hRow == row ou hRow == row+1 (même zone verticale)
-                // - ET (hCol == col-1 OU hCol+1 == col+1) (touche aux extrémités)
-                //
-                // Ils se traversent si :
-                // - hRow == row ou hRow == row+1 (même zone verticale)
-                // - ET hCol < col ET hCol+1 > col+1 (traverse complètement)
-                // - OU hCol <= col ET hCol+1 >= col+1 (traverse ou chevauche)
-                
-                if (hRow === row || hRow === row + 1) {
-                    // Vérifier si le mur horizontal traverse ou touche juste l'extrémité
-                    // Un mur horizontal à (hRow, hCol) s'étend de hCol à hCol+1 et bloque entre hRow et hRow+1
-                    // Un mur vertical à (row, col) bloque entre col et col+1 et s'étend de row à row+1
-                    //
-                    // Ils se touchent aux extrémités si :
-                    // - hCol+1 === col : le mur horizontal se termine à col, le mur vertical bloque entre col et col+1 → touche à gauche → AUTORISÉ
-                    // - hCol === col+1 : le mur horizontal commence à col+1, le mur vertical bloque entre col et col+1 → touche à droite → AUTORISÉ
-                    //
-                    // Ils se traversent si :
-                    // - hCol === col ET hRow === row : traverse complètement → INTERDIT
-                    // - hCol < col ET hCol+1 > col+1 : traverse complètement → INTERDIT
-                    
-                    const touchesLeft = (hCol + 1 === col); // Touche à gauche (extrémité)
-                    const touchesRight = (hCol === col + 1); // Touche à droite (extrémité)
-                    const crosses = (hCol === col && hRow === row) || // Traverse exactement
-                                    (hCol < col && hCol + 1 > col + 1); // Traverse complètement
-                    
-                    if (crosses) {
-                        if (this.botMode === true && this.currentPlayer === 2 && this.bot) {
-                            this.bot.thinking = false;
-                        } else if (this.botMode === 'both') {
-                            const currentBot = this.currentPlayer === 1 ? this.bot : this.bot2;
-                            if (currentBot) currentBot.thinking = false;
-                        }
-                        this.showMessage('❌ Un mur horizontal traverse déjà ce mur vertical !', 'error');
-                        setTimeout(() => this.clearMessage(), 2000);
-                        return;
+                // Vérifier si ce mur horizontal chevauche le mur vertical qu'on veut placer
+                // Ils se chevauchent si même position exacte
+                if (hRow === row && hCol === col) {
+                    if (this.botMode === true && this.currentPlayer === 2 && this.bot) {
+                        this.bot.thinking = false;
+                    } else if (this.botMode === 'both') {
+                        const currentBot = this.currentPlayer === 1 ? this.bot : this.bot2;
+                        if (currentBot) currentBot.thinking = false;
                     }
-                    // Si touchesLeft ou touchesRight, c'est autorisé (extrémité)
+                    this.showMessage('❌ Un mur horizontal chevaucherait ce mur vertical !', 'error');
+                    setTimeout(() => this.clearMessage(), 2000);
+                    return;
                 }
+                // Sinon, ils se touchent aux extrémités → AUTORISÉ
             }
         }
 
@@ -1037,11 +1065,82 @@ class CorridorGame {
                 let reason = '';
                 
                 if (orientation === 'horizontal') {
-                    if (this.horizontalWalls.has(wallKey) || 
-                        this.horizontalWalls.has(`${row}-${col + 1}-h`) ||
-                        this.horizontalWalls.has(`${row}-${col - 1}-h`)) {
+                    // Vérifier si un mur existe exactement à cette position
+                    if (this.horizontalWalls.has(wallKey)) {
                         canPlace = false;
                         reason = 'collision';
+                    }
+                    
+                    // Vérifier les chevauchements réels (pas juste les extrémités)
+                    if (canPlace) {
+                        for (const [existingWallKey, existingPlayer] of this.horizontalWalls) {
+                            const parts = existingWallKey.split('-');
+                            const hRow = parseInt(parts[0]);
+                            const hCol = parseInt(parts[1]);
+                            
+                            // IMPORTANT : Un mur horizontal à (hRow, hCol) occupe col hCol à hCol+1, rangées hRow à hRow+1
+                            // Un mur horizontal à (row, col) occupe col col à col+1, rangées row à row+1
+                            // 
+                            // Ils se touchent aux extrémités (AUTORISÉ) si :
+                            // - hCol === col ET hRow + 1 === row : touche en bas → AUTORISÉ
+                            // - hCol === col ET hRow === row + 1 : touche en haut → AUTORISÉ
+                            // - hCol + 1 === col ET hRow + 1 === row : touche à droite en bas → AUTORISÉ
+                            // - hCol === col + 1 ET hRow + 1 === row : touche à gauche en bas → AUTORISÉ
+                            // - hCol + 1 === col ET hRow === row + 1 : touche à droite en haut → AUTORISÉ
+                            // - hCol === col + 1 ET hRow === row + 1 : touche à gauche en haut → AUTORISÉ
+                            //
+                            // Ils se chevauchent (INTERDIT) si :
+                            // - hCol === col ET hRow === row : mêmes colonnes et rangées (même position) → INTERDIT
+                            // - OU colonnes ET rangées se chevauchent (même partiellement) → INTERDIT
+                            
+                            const touchesBottom = (hCol === col && hRow + 1 === row);
+                            const touchesTop = (hCol === col && hRow === row + 1);
+                            const touchesRightBottom = (hCol + 1 === col && hRow + 1 === row);
+                            const touchesLeftBottom = (hCol === col + 1 && hRow + 1 === row);
+                            const touchesRightTop = (hCol + 1 === col && hRow === row + 1);
+                            const touchesLeftTop = (hCol === col + 1 && hRow === row + 1);
+                            const touches = touchesBottom || touchesTop || touchesRightBottom || touchesLeftBottom || touchesRightTop || touchesLeftTop;
+                            
+                            // Si c'est juste une extrémité, c'est autorisé
+                            if (touches) {
+                                continue; // Passer au mur suivant
+                            }
+                            
+                            // Sinon, vérifier si colonnes ET rangées se chevauchent
+                            const colOverlaps = (hCol === col || hCol === col + 1 || hCol + 1 === col);
+                            const rowOverlaps = (hRow === row || hRow + 1 === row || hRow === row + 1);
+                            
+                            if (colOverlaps && rowOverlaps) {
+                                canPlace = false;
+                                reason = 'collision';
+                                break;
+                            }
+                            
+                            // Sinon, vérifier si colonnes ET rangées se chevauchent (même partiellement)
+                            const colOverlapsPartial = (hCol < col + 1 && hCol + 1 > col);
+                            const rowOverlapsPartial = (hRow < row + 1 && hRow + 1 > row);
+                            const reallyOverlaps = colOverlapsPartial && rowOverlapsPartial;
+                            
+                            if (reallyOverlaps) {
+                                canPlace = false;
+                                reason = 'collision';
+                                break;
+                            }
+                        }
+                        
+                        // Vérifier les collisions avec les murs verticaux
+                        for (const [wallKey, player] of this.verticalWalls) {
+                            const parts = wallKey.split('-');
+                            const vRow = parseInt(parts[0]);
+                            const vCol = parseInt(parts[1]);
+                            
+                            // Ils se chevauchent si même position exacte
+                            if (vRow === row && vCol === col) {
+                                canPlace = false;
+                                reason = 'collision';
+                                break;
+                            }
+                        }
                     }
                     // Vérifier qu'il n'y a pas de mur vertical qui traverse ce mur horizontal
                     if (canPlace) {
@@ -1063,30 +1162,64 @@ class CorridorGame {
                         }
                     }
                 } else {
-                    if (this.verticalWalls.has(wallKey) || 
-                        this.verticalWalls.has(`${row + 1}-${col}-v`) ||
-                        this.verticalWalls.has(`${row - 1}-${col}-v`)) {
+                    // Vérifier si un mur existe exactement à cette position
+                    if (this.verticalWalls.has(wallKey)) {
                         canPlace = false;
                         reason = 'collision';
                     }
-                    // Vérifier qu'il n'y a pas de mur horizontal qui traverse ce mur vertical
+                    
+                    // Vérifier les chevauchements réels (pas juste les extrémités)
                     if (canPlace) {
+                        for (const [existingWallKey, existingPlayer] of this.verticalWalls) {
+                            const parts = existingWallKey.split('-');
+                            const vRow = parseInt(parts[0]);
+                            const vCol = parseInt(parts[1]);
+                            
+                            // IMPORTANT : Un mur vertical à (vRow, vCol) occupe row vRow à vRow+1, col vCol à vCol+1
+                            // Un mur vertical à (row, col) occupe row row à row+1, col col à col+1
+                            // Ils se chevauchent si les rangées se chevauchent ET les colonnes se chevauchent
+
+                            // Détecter le chevauchement réel des rangées
+                            // vRow <= row + 1 && vRow + 1 >= row signifie que les rangées se chevauchent
+                            const rowOverlaps = (vRow <= row + 1 && vRow + 1 >= row);
+                            // Pour les colonnes, ils doivent être sur la même colonne pour se chevaucher
+                            const colOverlaps = (vCol === col);
+
+                            // Vérifier si c'est juste une extrémité (se touchent) - seulement si colonnes différentes
+                            const touchesLeft = (vCol + 1 === col && vRow === row); // Touche à gauche (extrémité)
+                            const touchesRight = (vCol === col + 1 && vRow === row); // Touche à droite (extrémité)
+
+                            // Nouveaux cas d'extrémités pour les coins (colonnes différentes)
+                            const touchesTopLeft = (vRow + 1 === row && vCol + 1 === col);
+                            const touchesTopRight = (vRow + 1 === row && vCol === col + 1);
+                            const touchesBottomLeft = (vRow === row + 1 && vCol + 1 === col);
+                            const touchesBottomRight = (vRow === row + 1 && vCol === col + 1);
+
+                            // Seules les extrémités avec colonnes différentes sont autorisées
+                            const isTouchingExtremity = touchesLeft || touchesRight ||
+                                                         touchesTopLeft || touchesTopRight || touchesBottomLeft || touchesBottomRight;
+
+                            // Ils se chevauchent vraiment si rangées ET colonnes se chevauchent, mais pas juste une extrémité
+                            const reallyOverlaps = rowOverlaps && colOverlaps && !isTouchingExtremity;
+                            
+                            if (reallyOverlaps) {
+                                canPlace = false;
+                                reason = 'collision';
+                                break;
+                            }
+                        }
+                        
+                        // Vérifier les collisions avec les murs horizontaux
                         for (const [wallKey, player] of this.horizontalWalls) {
                             const parts = wallKey.split('-');
                             const hRow = parseInt(parts[0]);
                             const hCol = parseInt(parts[1]);
                             
-                            if (hRow === row || hRow === row + 1) {
-                                const touchesLeft = (hCol + 1 === col);
-                                const touchesRight = (hCol === col + 1);
-                                const crosses = (hCol === col && hRow === row) ||
-                                                (hCol < col && hCol + 1 > col + 1);
-                                
-                                if (crosses) {
-                                    canPlace = false;
-                                    reason = 'collision';
-                                    break;
-                                }
+                            // Ils se chevauchent si même position exacte
+                            if (hRow === row && hCol === col) {
+                                canPlace = false;
+                                reason = 'collision';
+                                break;
                             }
                         }
                     }
