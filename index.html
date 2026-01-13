@@ -1,0 +1,209 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Corridor - Jeu de Plateau</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+    <!-- Écran de sélection du mode de jeu -->
+    <div class="game-mode-selector" id="gameModeSelector">
+        <div class="mode-selector-content">
+            <h2>Choisissez votre mode de jeu</h2>
+            <div class="mode-options">
+                <button class="mode-option-btn" id="vsPlayerBtn">
+                    <span class="icon">👥</span>
+                    <span class="label">Joueur vs Joueur</span>
+                    <span class="description">Jouez à deux sur le même écran</span>
+                </button>
+                <button class="mode-option-btn" id="vsBotBtn">
+                    <span class="icon">🤖</span>
+                    <span class="label">Joueur vs Bot</span>
+                    <span class="description">Affrontez l'intelligence artificielle</span>
+                </button>
+                <button class="mode-option-btn" id="botVsBotBtn">
+                    <span class="icon">🤖🤖</span>
+                    <span class="label">Bot vs Bot</span>
+                    <span class="description">Regardez deux bots s'affronter</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Écran de sélection de la difficulté du bot -->
+    <div class="difficulty-selector" id="difficultySelector" style="display: none;">
+        <div class="mode-selector-content">
+            <h2>🎯 Choisissez la difficulté du bot</h2>
+            <div class="mode-options">
+                <button class="mode-option-btn" id="normalDifficultyBtn">
+                    <span class="icon">⭐</span>
+                    <span class="label">Normal</span>
+                    <span class="description">Bot équilibré avec choix aléatoires</span>
+                </button>
+                <button class="mode-option-btn" id="proDifficultyBtn">
+                    <span class="icon">🔥</span>
+                    <span class="label">Pro</span>
+                    <span class="description">Bot expert - Toujours le meilleur choix</span>
+                </button>
+            </div>
+            <button class="back-btn" id="backToModeBtn">← Retour</button>
+        </div>
+    </div>
+
+    <div class="container" id="gameContainer" style="display: none;">
+        <header>
+            <h1>Corridor</h1>
+            <div class="game-info">
+                <div class="player-info">
+                    <div class="player active" id="player1">
+                        <span class="player-name" id="player1Name">Joueur 1</span>
+                        <span class="walls-count">Murs: <span id="walls1">10</span></span>
+                    </div>
+                    <div class="player" id="player2">
+                        <span class="player-name" id="player2Name">Joueur 2</span>
+                        <span class="walls-count">Murs: <span id="walls2">10</span></span>
+                    </div>
+                </div>
+                <div class="current-turn">
+                    Tour: <span id="currentPlayer">Joueur 1</span>
+                </div>
+            </div>
+            <div class="action-selector">
+                <div class="action-group">
+                    <h3>Action</h3>
+                    <div class="mode-buttons">
+                        <button class="action-btn active" id="moveBtn" data-mode="move">
+                            <span class="icon">👣</span>
+                            <span class="label">Déplacer</span>
+                            <span class="shortcut">M</span>
+                        </button>
+                        <button class="action-btn" id="wallBtn" data-mode="wall">
+                            <span class="icon">🧱</span>
+                            <span class="label">Placer un mur</span>
+                            <span class="shortcut">W</span>
+                        </button>
+                    </div>
+                </div>
+                <div class="action-group" id="wallOrientationGroup" style="display: none;">
+                    <h3>Orientation du mur</h3>
+                    <div class="orientation-buttons">
+                        <button class="orientation-btn active" id="horizontalBtn" data-orientation="horizontal">
+                            <span class="icon">↔️</span>
+                            <span class="label">Horizontal</span>
+                            <span class="shortcut">H</span>
+                        </button>
+                        <button class="orientation-btn" id="verticalBtn" data-orientation="vertical">
+                            <span class="icon">↕️</span>
+                            <span class="label">Vertical</span>
+                            <span class="shortcut">V</span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <main>
+            <div class="game-layout">
+                <div class="stats-sidebar" id="statsSidebar">
+                    <h3>📊 Évaluation</h3>
+                    <div class="evaluation-bar-container">
+                        <div class="evaluation-bar">
+                            <div class="evaluation-fill player1-fill" id="player1Fill" style="width: 50%;"></div>
+                            <div class="evaluation-label player1-label" id="player1Label">50%</div>
+                        </div>
+                        <div class="evaluation-bar">
+                            <div class="evaluation-fill player2-fill" id="player2Fill" style="width: 50%;"></div>
+                            <div class="evaluation-label player2-label" id="player2Label">50%</div>
+                        </div>
+                    </div>
+                    <div class="evaluation-details" id="evaluationDetails">
+                        <div class="detail-item">
+                            <span class="detail-label">Distance J1:</span>
+                            <span class="detail-value" id="distance1">-</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Distance J2:</span>
+                            <span class="detail-value" id="distance2">-</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Murs J1:</span>
+                            <span class="detail-value" id="wallsCount1">10</span>
+                        </div>
+                        <div class="detail-item">
+                            <span class="detail-label">Murs J2:</span>
+                            <span class="detail-value" id="wallsCount2">10</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="board-container">
+                    <div class="board-wrapper">
+                        <div class="board-coordinates">
+                            <div class="coords-top">
+                                <span class="coord-label"></span>
+                                <span class="coord-label">a</span>
+                                <span class="coord-label">b</span>
+                                <span class="coord-label">c</span>
+                                <span class="coord-label">d</span>
+                                <span class="coord-label">e</span>
+                                <span class="coord-label">f</span>
+                                <span class="coord-label">g</span>
+                                <span class="coord-label">h</span>
+                                <span class="coord-label">i</span>
+                                <span class="coord-label"></span>
+                            </div>
+                            <div class="board-with-coords">
+                                <div class="coords-left">
+                                    <span class="coord-label">9</span>
+                                    <span class="coord-label">8</span>
+                                    <span class="coord-label">7</span>
+                                    <span class="coord-label">6</span>
+                                    <span class="coord-label">5</span>
+                                    <span class="coord-label">4</span>
+                                    <span class="coord-label">3</span>
+                                    <span class="coord-label">2</span>
+                                    <span class="coord-label">1</span>
+                                </div>
+                                <div class="game-board" id="gameBoard"></div>
+                                <div class="coords-right">
+                                    <span class="coord-label">9</span>
+                                    <span class="coord-label">8</span>
+                                    <span class="coord-label">7</span>
+                                    <span class="coord-label">6</span>
+                                    <span class="coord-label">5</span>
+                                    <span class="coord-label">4</span>
+                                    <span class="coord-label">3</span>
+                                    <span class="coord-label">2</span>
+                                    <span class="coord-label">1</span>
+                                </div>
+                            </div>
+                            <div class="coords-bottom">
+                                <span class="coord-label"></span>
+                                <span class="coord-label">a</span>
+                                <span class="coord-label">b</span>
+                                <span class="coord-label">c</span>
+                                <span class="coord-label">d</span>
+                                <span class="coord-label">e</span>
+                                <span class="coord-label">f</span>
+                                <span class="coord-label">g</span>
+                                <span class="coord-label">h</span>
+                                <span class="coord-label">i</span>
+                                <span class="coord-label"></span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="controls">
+                        <button id="resetBtn" class="btn">🔄 Nouvelle Partie</button>
+                        <button id="changeModeBtn" class="btn">⚙️ Changer de mode</button>
+                    </div>
+                    <div class="message" id="message"></div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script src="bot.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>
