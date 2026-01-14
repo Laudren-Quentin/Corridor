@@ -69,6 +69,15 @@ class CorridorGame {
         document.getElementById('resetBtn').addEventListener('click', () => this.reset());
         document.getElementById('changeModeBtn').addEventListener('click', () => this.showModeSelector());
         
+        // Toggle pour masquer/afficher les évaluations
+        const toggleBtn = document.getElementById('toggleEvaluationBtn');
+        const evaluationSection = document.getElementById('evaluationSection');
+        if (toggleBtn && evaluationSection) {
+            toggleBtn.addEventListener('click', () => {
+                evaluationSection.classList.toggle('collapsed');
+            });
+        }
+        
         // Boutons de mode (Déplacer / Placer un mur)
         document.getElementById('moveBtn').addEventListener('click', () => {
             this.setMode('move');
@@ -788,14 +797,12 @@ class CorridorGame {
         // Vérifier pour le joueur 1 (doit atteindre la ligne 8)
         const player1CanReach = this.canReachGoal(1, testHWalls, testVWalls);
         if (!player1CanReach) {
-            console.log('Le joueur 1 serait bloqué par ce mur');
             return true;
         }
         
         // Vérifier pour le joueur 2 (doit atteindre la ligne 0)
         const player2CanReach = this.canReachGoal(2, testHWalls, testVWalls);
         if (!player2CanReach) {
-            console.log('Le joueur 2 serait bloqué par ce mur');
             return true;
         }
         

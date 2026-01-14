@@ -70,78 +70,92 @@
                     Tour: <span id="currentPlayer">Joueur 1</span>
                 </div>
             </div>
-            <div class="action-selector">
-                <div class="action-group">
-                    <h3>Action</h3>
-                    <div class="mode-buttons">
-                        <button class="action-btn active" id="moveBtn" data-mode="move">
-                            <span class="icon">👣</span>
-                            <span class="label">Déplacer</span>
-                            <span class="shortcut">M</span>
-                        </button>
-                        <button class="action-btn" id="wallBtn" data-mode="wall">
-                            <span class="icon">🧱</span>
-                            <span class="label">Placer un mur</span>
-                            <span class="shortcut">W</span>
-                        </button>
-                    </div>
-                </div>
-                <div class="action-group" id="wallOrientationGroup" style="display: none;">
-                    <h3>Orientation du mur</h3>
-                    <div class="orientation-buttons">
-                        <button class="orientation-btn active" id="horizontalBtn" data-orientation="horizontal">
-                            <span class="icon">↔️</span>
-                            <span class="label">Horizontal</span>
-                            <span class="shortcut">H</span>
-                        </button>
-                        <button class="orientation-btn" id="verticalBtn" data-orientation="vertical">
-                            <span class="icon">↕️</span>
-                            <span class="label">Vertical</span>
-                            <span class="shortcut">V</span>
-                        </button>
-                    </div>
-                </div>
-            </div>
         </header>
 
         <main>
             <div class="game-layout">
                 <div class="stats-sidebar" id="statsSidebar">
-                    <h3>📊 Évaluation</h3>
-                    <div class="evaluation-bar-container">
-                        <div class="evaluation-bar">
-                            <div class="evaluation-fill player1-fill" id="player1Fill" style="width: 50%;"></div>
-                            <div class="evaluation-label player1-label" id="player1Label">50%</div>
+                    <div class="evaluation-section" id="evaluationSection">
+                        <div class="evaluation-header">
+                            <h3>📊 Évaluation</h3>
+                            <button class="toggle-evaluation-btn" id="toggleEvaluationBtn" title="Masquer/Afficher les évaluations">
+                                <span class="toggle-icon">▼</span>
+                            </button>
                         </div>
-                        <div class="evaluation-bar">
-                            <div class="evaluation-fill player2-fill" id="player2Fill" style="width: 50%;"></div>
-                            <div class="evaluation-label player2-label" id="player2Label">50%</div>
+                        <div class="evaluation-content" id="evaluationContent">
+                            <div class="evaluation-bar-container">
+                                <div class="evaluation-bar">
+                                    <div class="evaluation-fill player1-fill" id="player1Fill" style="width: 50%;"></div>
+                                    <div class="evaluation-label player1-label" id="player1Label">50%</div>
+                                </div>
+                                <div class="evaluation-bar">
+                                    <div class="evaluation-fill player2-fill" id="player2Fill" style="width: 50%;"></div>
+                                    <div class="evaluation-label player2-label" id="player2Label">50%</div>
+                                </div>
+                            </div>
+                            <div class="evaluation-details" id="evaluationDetails">
+                                <div class="detail-item">
+                                    <span class="detail-label">Distance J1:</span>
+                                    <span class="detail-value" id="distance1">-</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Distance J2:</span>
+                                    <span class="detail-value" id="distance2">-</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Murs J1:</span>
+                                    <span class="detail-value" id="wallsCount1">10</span>
+                                </div>
+                                <div class="detail-item">
+                                    <span class="detail-label">Murs J2:</span>
+                                    <span class="detail-value" id="wallsCount2">10</span>
+                                </div>
+                                <div class="detail-item advantage-item" id="advantageItem" style="display: none;">
+                                    <span class="detail-label">Avantage:</span>
+                                    <span class="detail-value" id="advantage">-</span>
+                                </div>
+                            </div>
                         </div>
                     </div>
-                    <div class="evaluation-details" id="evaluationDetails">
-                        <div class="detail-item">
-                            <span class="detail-label">Distance J1:</span>
-                            <span class="detail-value" id="distance1">-</span>
+                    <div class="action-selector">
+                        <div class="action-group">
+                            <h3>Action</h3>
+                            <div class="mode-buttons">
+                                <button class="action-btn active" id="moveBtn" data-mode="move">
+                                    <span class="icon">👣</span>
+                                    <span class="label">Déplacer</span>
+                                    <span class="shortcut">M</span>
+                                </button>
+                                <button class="action-btn" id="wallBtn" data-mode="wall">
+                                    <span class="icon">🧱</span>
+                                    <span class="label">Placer un mur</span>
+                                    <span class="shortcut">W</span>
+                                </button>
+                            </div>
                         </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Distance J2:</span>
-                            <span class="detail-value" id="distance2">-</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Murs J1:</span>
-                            <span class="detail-value" id="wallsCount1">10</span>
-                        </div>
-                        <div class="detail-item">
-                            <span class="detail-label">Murs J2:</span>
-                            <span class="detail-value" id="wallsCount2">10</span>
+                        <div class="action-group" id="wallOrientationGroup" style="display: none;">
+                            <h3>Orientation du mur</h3>
+                            <div class="orientation-buttons">
+                                <button class="orientation-btn active" id="horizontalBtn" data-orientation="horizontal">
+                                    <span class="icon">↔️</span>
+                                    <span class="label">Horizontal</span>
+                                    <span class="shortcut">H</span>
+                                </button>
+                                <button class="orientation-btn" id="verticalBtn" data-orientation="vertical">
+                                    <span class="icon">↕️</span>
+                                    <span class="label">Vertical</span>
+                                    <span class="shortcut">V</span>
+                                </button>
+                            </div>
                         </div>
                     </div>
                 </div>
                 <div class="board-container">
                     <div class="board-wrapper">
-                        <div class="board-coordinates">
+                        <div class="board-with-coords">
+                        
+                        <div class="board-coordinates" style="width: auto;">
                             <div class="coords-top">
-                                <span class="coord-label"></span>
                                 <span class="coord-label">a</span>
                                 <span class="coord-label">b</span>
                                 <span class="coord-label">c</span>
@@ -151,7 +165,6 @@
                                 <span class="coord-label">g</span>
                                 <span class="coord-label">h</span>
                                 <span class="coord-label">i</span>
-                                <span class="coord-label"></span>
                             </div>
                             <div class="board-with-coords">
                                 <div class="coords-left">
@@ -179,7 +192,6 @@
                                 </div>
                             </div>
                             <div class="coords-bottom">
-                                <span class="coord-label"></span>
                                 <span class="coord-label">a</span>
                                 <span class="coord-label">b</span>
                                 <span class="coord-label">c</span>
@@ -189,10 +201,10 @@
                                 <span class="coord-label">g</span>
                                 <span class="coord-label">h</span>
                                 <span class="coord-label">i</span>
-                                <span class="coord-label"></span>
                             </div>
                         </div>
                     </div>
+                </div>
                     <div class="controls">
                         <button id="resetBtn" class="btn">🔄 Nouvelle Partie</button>
                         <button id="changeModeBtn" class="btn">⚙️ Changer de mode</button>
@@ -203,7 +215,21 @@
         </main>
     </div>
 
-    <script src="bot.js"></script>
-    <script src="game.js"></script>
+    <!-- Modules Core (Logique Métier) -->
+    <script src="js/core/Board.js"></script>
+    <script src="js/core/Pathfinder.js"></script>
+    <script src="js/core/WallManager.js"></script>
+    <script src="js/core/Evaluator.js"></script>
+    <script src="js/core/GameEngine.js"></script>
+    
+    <!-- Modules UI (Interface Utilisateur) -->
+    <script src="js/ui/UIRenderer.js"></script>
+    <script src="js/ui/EventManager.js"></script>
+    
+    <!-- Modules AI (Intelligence Artificielle) -->
+    <script src="js/ai/Bot.js"></script>
+    
+    <!-- Point d'entrée principal -->
+    <script src="js/main.js"></script>
 </body>
 </html>
